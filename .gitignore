@@ -1,0 +1,6 @@
+.DS_Store
+.vercel
+node_modules
+# working files, not served by the app
+higgsfield/
+recording/

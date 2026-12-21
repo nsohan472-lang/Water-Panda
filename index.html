@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Panda water tracker</title>
+<meta name="description" content="Panda is a free, playful water tracker: your panda fills up with every sip you log.">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Panda">
+<meta property="og:title" content="Panda water tracker">
+<meta property="og:description" content="A free, playful water tracker where your panda fills up with every sip.">
+<meta property="og:image" content="assets/icon-180.png">
+<link rel="icon" type="image/png" href="assets/favicon-64.png">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<meta name="claude:search" content="Panda is a playful water-tracking app prototype where a cartoon panda fills up with water as you log drinks. It walks through an animated onboarding (units, first sip, smart reminders, goal calculator, benefits and analysis) and lands on a home screen with a drink picker. Animated video clips show the panda sipping from a glass, leaping for joy and swimming across the screen. It looks like a shipped iPhone app with bright cyan water, a rounded font and lots of motion, similar to cute hydration reminder apps.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="stage">
+  <aside id="side">
+    <h1>Panda</h1>
+    <p>A hydration tracker where your panda fills up with every sip. Tap through the onboarding, then log drinks on the home screen.</p>
+    <div class="side-btns">
+      <button id="restart" type="button">Restart onboarding</button>
+      <button id="skiphome" type="button">Jump to home</button>
+    </div>
+    <p class="note">Free to use. Prototype: no notifications or data leave this page. Your log is kept in this browser only.</p>
+  </aside>
+  <div id="device">
+    <div id="screen">
+      <div id="statusbar" aria-hidden="true">
+        <span id="clock">9:41</span>
+        <i class="island"></i>
+        <span class="sb-icons">
+          <svg viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+          <svg viewBox="0 0 16 12"><path d="M8 11.5l2.4-2.6a3.4 3.4 0 0 0-4.8 0zM3.6 6.9a6.2 6.2 0 0 1 8.8 0l1.6-1.7a8.6 8.6 0 0 0-12 0zM0 3.4l1.6 1.7a11 11 0 0 1 12.8 0L16 3.4a13.4 13.4 0 0 0-16 0z"/></svg>
+          <svg viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="17" height="9" rx="2"/><path d="M25 4.5v4a2 2 0 0 0 0-4z" opacity=".4"/></svg>
+        </span>
+      </div>
+      <div id="screens"></div>
+      <div id="overlays"></div>
+      <canvas id="fx"></canvas>
+    </div>
+  </div>
+</main>
+<script src="assets.js"></script>
+<script src="art.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
