@@ -66,11 +66,22 @@
   }
 
   // ---------------------------------------------------------------- frame + geometry
+  // Browser zoom must make the phone bigger or smaller, so the frame is fitted to
+  // the window as it would be at the zoom the page opened with. Zoom changes the
+  // pixel ratio while the window keeps its width in real pixels; a window resize
+  // or a move to another monitor does not, so those keep the current zoom.
+  let zoom = 1, lastDpr = devicePixelRatio || 1, lastPx = innerWidth * lastDpr;
   function fit() {
-    const native = innerWidth <= 500;
+    const dpr = devicePixelRatio || 1, px = innerWidth * dpr;
+    if (dpr !== lastDpr && Math.abs(px - lastPx) / lastPx < .04) zoom *= dpr / lastDpr;
+    lastDpr = dpr; lastPx = px;
+    const native = innerWidth * zoom <= 500;
     root.classList.toggle('native', native);
     const dev = $('#device');
-    dev.style.transform = native ? '' : `scale(${Math.min(1, (innerHeight - 32) / 868, (innerWidth - 32) / 414)})`;
+    const k = Math.min(1, (innerHeight * zoom - 32) / 868, (innerWidth * zoom - 32) / 414);
+    dev.style.transform = native ? '' : `scale(${k})`;
+    // give the scaled phone a layout box of its real size, so a zoomed page can scroll to all of it
+    dev.style.margin = native ? '' : `${868 * (k - 1) / 2}px ${414 * (k - 1) / 2}px`;
     fx.size();
   }
   const pxRatio = () => Math.min(4, (devicePixelRatio || 1) * scaleK());
