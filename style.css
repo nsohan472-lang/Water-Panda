@@ -17,13 +17,14 @@
 :root[data-theme=dark] { color-scheme: dark }
 * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent }
 html, body { margin: 0; height: 100% }
-body { background: var(--stage); color: var(--stage-ink); font: 16px/1.5 var(--font); overflow: hidden }
+body { background: var(--stage); color: var(--stage-ink); font: 16px/1.5 var(--font); overflow: auto }
+.native body { overflow: hidden }
 button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer }
 button:focus-visible { outline: 3px solid #7C5CFA; outline-offset: 3px }
 svg { display: block }
 
 /* ---------- Stage + device frame ---------- */
-#stage { height: 100dvh; display: flex; align-items: center; justify-content: center; gap: 56px; padding: 16px }
+#stage { min-height: 100dvh; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; align-items: safe center; align-content: center; align-content: safe center; justify-content: center; justify-content: safe center; gap: 32px 56px; padding: 16px }
 #side { max-width: 300px }
 #side h1 { font-size: 44px; line-height: 1.05; margin: 0 0 12px; font-weight: 900; color: var(--stage-ink) }
 #side p { margin: 0 0 20px; font-size: 16px; font-weight: 600; opacity: .85 }
@@ -43,7 +44,7 @@ svg { display: block }
 #overlays { z-index: 30; pointer-events: none }
 #overlays > * { pointer-events: auto }
 #fx { position: absolute; inset: 0; z-index: 60; pointer-events: none; width: 100%; height: 100% }
-.native #stage { padding: 0; gap: 0 }
+.native #stage { height: 100dvh; padding: 0; gap: 0 }
 .native #side { display: none }
 .native #device { width: 100vw; height: 100dvh; padding: 0; border-radius: 0; box-shadow: none; transform: none !important }
 .native #screen { width: 100%; height: 100%; border-radius: 0 }
