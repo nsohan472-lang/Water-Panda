@@ -18,7 +18,7 @@
     sheet: 'cubic-bezier(.32,.72,0,1)',
   };
   const root = document.documentElement;
-  root.style.setProperty('--panda', `url("${IMG.panda}")`);
+  root.style.setProperty('--panda', `url("${IMG.mask || IMG.panda}")`);
   root.style.setProperty('--face', `url("${IMG.face}")`);
 
   const screenEl = $('#screen'), screens = $('#screens'), overlays = $('#overlays'), statusbar = $('#statusbar');
@@ -73,6 +73,7 @@
     dev.style.transform = native ? '' : `scale(${Math.min(1, (innerHeight - 32) / 868, (innerWidth - 32) / 414)})`;
     fx.size();
   }
+  const pxRatio = () => Math.min(4, (devicePixelRatio || 1) * scaleK());
   const scaleK = () => screenEl.getBoundingClientRect().width / screenEl.offsetWidth || 1;
   function localRect(node) {
     const r = node.getBoundingClientRect(), s = screenEl.getBoundingClientRect(), k = scaleK();
@@ -85,7 +86,7 @@
     const cv = $('#fx'), ctx = cv.getContext('2d');
     let parts = [], running = false, W = 390, H = 844, dpr = 1;
     const COLORS = ['#FF5C8A', '#FFC83D', '#22C4EA', '#7C5CFA', '#5CD27A', '#FF8A3D', '#3E7BE6'];
-    function size() { dpr = Math.min(2, devicePixelRatio || 1); W = screenEl.offsetWidth; H = screenEl.offsetHeight; cv.width = W * dpr; cv.height = H * dpr; }
+    function size() { dpr = pxRatio(); W = screenEl.offsetWidth; H = screenEl.offsetHeight; cv.width = W * dpr; cv.height = H * dpr; }
     function confetti({ x = W / 2, y = H * .35, n = 120, spread = Math.PI * 1.3, power = 10, dir = -Math.PI / 2, rain = false } = {}) {
       for (let i = 0; i < n; i++) {
         const a = dir + (Math.random() - .5) * spread, v = power * (.35 + Math.random() * .85);
@@ -769,7 +770,7 @@
   ];
   SCR.analyzing = {
     build: () => el(`<section>
-      <div class="orb"><canvas width="580" height="580"></canvas><div class="face"></div></div>
+      <div class="orb"><canvas width="290" height="290"></canvas><div class="face"></div></div>
       <div class="bars">${BARS.map(b => `<div class="bar"><label style="color:${b.c}">${b.t}</label><div class="row"><div class="track" style="background:${b.bg}"><div class="fill" style="background:${b.c}"></div></div><span class="pc" style="color:${b.c}">0%</span><span class="ok" style="background:${b.c}">${I.check}</span></div></div>`).join('')}</div>
     </section>`),
     async enter(n, sc) {
@@ -780,7 +781,9 @@
       pop($('.face', n), 200, .2);
       sc.loop(now => {
         const t = now - t0, intro = Math.min(1, t / 900), ei = 1 - Math.pow(1 - intro, 3);
-        ctx.setTransform(2, 0, 0, 2, 0, 0); ctx.clearRect(0, 0, 290, 290);
+        const k = pxRatio(), px = Math.round(290 * k);
+        if (cv.width !== px) { cv.width = cv.height = px; }
+        ctx.setTransform(px / 290, 0, 0, px / 290, 0, 0); ctx.clearRect(0, 0, 290, 290);
         RINGS.forEach((R, k) => {
           for (let j = 0; j < R.n; j++) {
             const a = j / R.n * Math.PI * 2 + k * .12 + t * .00008 * (k % 2 ? 1 : -1);
