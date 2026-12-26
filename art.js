@@ -103,7 +103,7 @@ window.ART = (() => {
     mug: {
       top: 24, body: 'M8 22 H76 V94 Q76 116 54 116 H30 Q8 116 8 94 Z',
       back: c => `<path d="M74 40 Q96 40 96 62 Q96 86 74 86" fill="none" stroke="${c}" stroke-width="10" stroke-linecap="round"/>`,
-      front: () => `<path d="M28 6 V36" stroke="#fff" stroke-width="2.5"/><rect x="20" y="36" width="16" height="20" rx="4" fill="#fff"/><path d="M25 46 q3 -5 6 0" stroke="#C9E8B0" stroke-width="2.4" fill="none"/>`,
+      front: (c, t, d) => d.id !== 'tea' ? '' : `<path d="M28 6 V36" stroke="#fff" stroke-width="2.5"/><rect x="20" y="36" width="16" height="20" rx="4" fill="#fff"/><path d="M25 46 q3 -5 6 0" stroke="#C9E8B0" stroke-width="2.4" fill="none"/>`,
     },
     takeaway: {
       top: 22, body: 'M13 22 H87 L79 110 Q78 116 72 116 H28 Q22 116 21 110 Z',
@@ -121,8 +121,14 @@ window.ART = (() => {
     },
     bottle: {
       top: 30, body: 'M38 14 H62 V20 Q62 26 68 31 Q80 42 80 58 V106 Q80 116 70 116 H30 Q20 116 20 106 V58 Q20 42 32 31 Q38 26 38 20 Z',
-      front: () => `<rect x="35" y="3" width="30" height="13" rx="4" fill="#5B8DEF"/><path d="M20 70 H80 V92 H20Z" fill="#5B8DEF" opacity=".9"/><text x="50" y="86" text-anchor="middle" font-size="13" font-weight="900" fill="#fff" font-family="Nunito,sans-serif">MILK</text>`,
+      front: (c, t, d) => d.id !== 'milk' ? `<rect x="35" y="3" width="30" height="13" rx="4" fill="${shade(c, -40)}"/>` : `<rect x="35" y="3" width="30" height="13" rx="4" fill="#5B8DEF"/><path d="M20 70 H80 V92 H20Z" fill="#5B8DEF" opacity=".9"/><text x="50" y="86" text-anchor="middle" font-size="13" font-weight="900" fill="#fff" font-family="Nunito,sans-serif">MILK</text>`,
       stroke: '#B8CBE4',
+    },
+    // small fluted "cutting chai" glass with a wisp of steam
+    cutting: {
+      top: 34, body: 'M14 28 H86 L78 110 Q77 116 70 116 H30 Q23 116 22 110 Z',
+      back: () => `<g fill="none" stroke="#DCE0E8" stroke-width="3.6" stroke-linecap="round"><path d="M40 20 q-6 -6 0 -12 t0 -12"/><path d="M60 22 q-6 -6 0 -12 t0 -12"/></g>`,
+      front: (c, t) => `<g stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".3"><path d="M28 36 L32 108"/><path d="M42 36 L44 110"/><path d="M58 36 L56 110"/><path d="M72 36 L68 108"/></g><path d="M12 28 H88" stroke="${shade(t, -34)}" stroke-width="4.5" stroke-linecap="round"/>`,
     },
     can: {
       top: 16, body: 'M22 14 Q22 8 30 8 H70 Q78 8 78 14 V108 Q78 116 70 116 H30 Q22 116 22 108 Z',
@@ -147,7 +153,7 @@ window.ART = (() => {
       `<circle class="bub" cx="${x}" cy="${100}" r="${1.6 + (i % 3)}" fill="#fff" opacity=".5" style="animation-delay:${i * .55}s"/>`).join('') : '';
     return `<svg class="vessel" viewBox="0 -8 100 128" aria-hidden="true">
       <defs><clipPath id="${id}"><path d="${s.body}"/></clipPath></defs>
-      ${s.back ? s.back(d.color, d.tint) : ''}
+      ${s.back ? s.back(d.color, d.tint, d) : ''}
       <path d="${s.body}" fill="${d.tint}" ${s.stroke ? `stroke="${s.stroke}" stroke-width="3"` : ''}/>
       <g clip-path="url(#${id})">
         <g class="liq" style="transform:translateY(${y}px)"><path class="${o.wave ? 'wavey' : ''}" d="${WAVE}" fill="${d.color}"/></g>
@@ -155,7 +161,7 @@ window.ART = (() => {
         ${d.shape === 'glass' ? `<path d="M22 20 L30 104" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".28"/>` : ''}
       </g>
       ${s.stroke ? `<path d="${s.body}" fill="none" stroke="${s.stroke}" stroke-width="3"/>` : ''}
-      ${s.front ? s.front(d.color, d.tint) : ''}
+      ${s.front ? s.front(d.color, d.tint, d) : ''}
     </svg>`;
   }
   function liquidY(d, level) {
@@ -191,6 +197,8 @@ window.ART = (() => {
     globe: ic('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9S14.6 18.4 12 21c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/>', 1.8),
     trash: ic('<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/>'),
     bell: ic('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>'),
+    cup: ic('<path d="M5 8h11v6a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M9 3.5c-.8 1 .8 1.6 0 2.8M12.5 3.5c-.8 1 .8 1.6 0 2.8"/>'),
+    alert: ic('<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/>', 2.4),
     lock: ic('<rect x="5" y="10.5" width="14" height="10" rx="3"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>'),
   };
 

@@ -26,6 +26,7 @@
   // ---------------------------------------------------------------- data
   const DRINKS = [
     { id: 'water', name: 'Water', color: '#1EC3E8', tint: '#D8F5FC', hyd: 1, shape: 'glass' },
+    { id: 'chai', name: 'Milk tea', color: '#C98A55', tint: '#F5ECE2', hyd: .9, shape: 'cutting', btn: '#B8743F' },
     { id: 'tea', name: 'Green tea', color: '#7CC63A', tint: '#E2F4CF', hyd: 1, shape: 'mug' },
     { id: 'coffee', name: 'Coffee', color: '#8B5A3C', tint: '#EADBD0', hyd: .8, shape: 'takeaway' },
     { id: 'juice', name: 'Juice', color: '#FFAA0E', tint: '#FFE7B8', hyd: .9, shape: 'juice' },
@@ -33,7 +34,15 @@
     { id: 'milk', name: 'Milk', color: '#FFFFFF', tint: '#DCE7F4', hyd: .9, shape: 'bottle', btn: '#5B8DEF' },
     { id: 'soda', name: 'Soda', color: '#E8384F', tint: '#F9CFD5', hyd: .85, shape: 'can' },
   ];
-  const drink = id => DRINKS.find(d => d.id === id) || DRINKS[0];
+  // drinks the user made themselves live in S.drinks; removed ones stay (gone: true) so old log rows keep their name
+  const myDrinks = () => S.drinks || [];
+  const allDrinks = () => [...DRINKS, ...myDrinks().filter(d => !d.gone)];
+  const drink = id => DRINKS.find(d => d.id === id) || myDrinks().find(d => d.id === id) || DRINKS[0];
+  const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const tintOf = hex => { const n = parseInt(hex.slice(1), 16); return '#' + [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.round(v + (255 - v) * .8).toString(16).padStart(2, '0')).join(''); };
+  const CUP_SHAPES = [['glass', 'Glass'], ['cutting', 'Chai glass'], ['mug', 'Mug'], ['takeaway', 'Takeaway cup'], ['bottle', 'Bottle'], ['can', 'Can']];
+  const CUP_COLOURS = [['#C98A55', 'Chai'], ['#1EC3E8', 'Sky'], ['#7CC63A', 'Leaf'], ['#FFAA0E', 'Mango'], ['#F47C9C', 'Rose'], ['#E8384F', 'Berry'], ['#8B5CF6', 'Grape'], ['#6A4027', 'Cocoa']];
+  const LIGHT_SWATCH = ['#1EC3E8', '#7CC63A', '#FFAA0E', '#F47C9C'];   // get a dark tick
   const OZ = 29.5735;
 
   // ---------------------------------------------------------------- state
@@ -256,9 +265,11 @@
   const clearOverlays = () => { overlays.replaceChildren(); fx.clear(); };
 
   // ---------------------------------------------------------------- shared UI
-  function sheet(inner, { onClose, cls = '' } = {}) {
+  let sheetN = 0;
+  function sheet(inner, { onClose, cls = '', guard } = {}) {
     const bd = el('<div class="backdrop"></div>');
     const sh = el(`<div class="sheet ${cls}" role="dialog" aria-modal="true"><div class="grab"></div><button class="round-x" aria-label="Close">${I.close}</button>${inner}</div>`);
+    const h = $('h3', sh); if (h) { h.id = 'sheet-h' + (++sheetN); sh.setAttribute('aria-labelledby', h.id); }
     overlays.append(bd, sh);
     bd.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease' });
     sh.animate([{ transform: 'translateY(100%)' }, { transform: 'translateY(0)' }], { duration: 560, easing: E.sheet });
@@ -271,18 +282,21 @@
         .finished.then(() => { bd.remove(); sh.remove(); });
       onClose?.(val);
     };
-    bd.onclick = () => close();
-    $('.round-x', sh).onclick = () => close();
+    // closing by hand (backdrop, ✕, drag down) can be held back by guard, e.g. to confirm discarding input
+    const ask = async () => { if (!guard || await guard()) close(); };
+    bd.onclick = ask;
+    $('.round-x', sh).onclick = ask;
     // drag down to dismiss
     let y0 = null, dy = 0;
     sh.addEventListener('pointerdown', e => {
-      if (e.target.closest('button, .wheel, .log-list')) return;
+      if (e.target.closest('button, input, .wheel, .log-list, .nd-scroll')) return;
       y0 = e.clientY; dy = 0; sh.setPointerCapture(e.pointerId);
     });
     sh.addEventListener('pointermove', e => { if (y0 == null) return; dy = Math.max(0, (e.clientY - y0) / scaleK()); sh.style.transform = `translateY(${dy}px)`; });
     const end = () => {
       if (y0 == null) return; y0 = null;
-      if (dy > 90) return close();
+      if (dy > 90 && !guard) return close();
+      if (dy > 90) ask();
       sh.animate([{ transform: `translateY(${dy}px)` }, { transform: 'translateY(0)' }], { duration: 380, easing: E.soft });
       sh.style.transform = '';
     };
@@ -351,13 +365,13 @@
     const ps = presets();
     let idx = defaultIdx(), busy = false;
     const lvl = i => .42 + .54 * i / (ps.length - 1);
-    const m = el(`<div class="drink-modal" style="--c:${d.btn || d.color}" role="dialog" aria-label="Add ${d.name}">
+    const m = el(`<div class="drink-modal" style="--c:${d.btn || d.color}" role="dialog" aria-label="Add ${esc(d.name)}">
       <button class="round-x" aria-label="Close">${I.close}</button>
-      <div class="cup-zone"><div class="cupw">${A.vessel(d, lvl(idx), { wave: true, bubbles: d.id !== 'milk' })}</div><div class="drag-hint">${I.up}${I.down}</div></div>
+      <div class="cup-zone"><div class="cupw">${A.vessel(d, lvl(idx), { wave: true, bubbles: d.id !== 'milk' && d.shape !== 'cutting' })}</div><div class="drag-hint">${I.up}${I.down}</div></div>
       <div class="amounts">${ps.map((ml, i) => `<button data-i="${i}">${fmt(ml)}</button>`).join('')}</div>
       <div class="drink-actions">
         <button class="side" data-s="-1" aria-label="Smaller">${I.minus}</button>
-        <button class="add-btn">+ ${d.name.toUpperCase()}</button>
+        <button class="add-btn">+ ${esc(d.name.toUpperCase())}</button>
         <button class="side" data-s="1" aria-label="Bigger">${I.plus}</button>
       </div>
     </div>`);
@@ -834,6 +848,108 @@
   };
 
   // ---- Home
+  const drinkTile = d => `<button class="drink${d.custom ? ' mine' : ''}" data-id="${esc(d.id)}" aria-label="Add ${esc(d.name)}"><div class="ico">${A.vessel(d, .9)}<i class="tag">${I.plus}</i></div><span>${esc(d.name.toUpperCase())}</span></button>`;
+
+  // ---- making your own drink: one form. Name and cup are required; colour and water share have defaults.
+  const QUICK = [
+    { name: 'Masala chai', shape: 'cutting', color: '#C98A55', hyd: .9 },
+    { name: 'Nimbu pani', shape: 'glass', color: '#7CC63A', hyd: 1 },
+    { name: 'Mango lassi', shape: 'glass', color: '#FFAA0E', hyd: .75 },
+    { name: 'Coconut water', shape: 'bottle', color: '#1EC3E8', hyd: 1 },
+    { name: 'Cold coffee', shape: 'takeaway', color: '#6A4027', hyd: .75 },
+  ];
+  const HYD = [[1, '100%', 'Water'], [.9, '90%', 'Chai, milk'], [.75, '75%', 'Coffee, lassi'], [.5, '50%', 'Sweet, fizzy']];
+  const NAME_MAX = 16;
+  const FIELD = { name: 'a name', shape: 'a cup' };
+
+  function newDrinkSheet(onSave) {
+    const f = { name: '', shape: null, color: CUP_COLOURS[1][0], hyd: 1 };
+    const dirty = () => !!(f.name.trim() || f.shape);
+    const sh = sheet(`<h3>New drink</h3><p class="nd-legend">Fields marked <i class="req">*</i> are required</p>
+      <div class="nd-scroll">
+        <div class="nd-pin"><div class="nd-card" aria-live="polite"><div class="nd-cup"></div><div class="nd-meta"><b class="nd-title"></b><span class="nd-sum"></span></div></div></div>
+        <div class="nd-group" data-f="name"><label class="nd-lab" for="nd-name">Name <i class="req" aria-hidden="true">*</i><em class="count"></em></label><input id="nd-name" maxlength="${NAME_MAX}" placeholder="e.g. Masala chai" autocomplete="off" enterkeyhint="next" aria-required="true" aria-describedby="nd-name-err"><p class="nd-err" id="nd-name-err"></p></div>
+        <div class="nd-quick"><span>Or start from a favourite</span><div class="chips">${QUICK.map((q, i) => `<button type="button" data-q="${i}">${A.vessel({ ...q, tint: tintOf(q.color) }, .8)}${q.name}</button>`).join('')}</div></div>
+        <div class="nd-group" data-f="shape"><div class="nd-lab" id="nd-cup-l">Cup <i class="req" aria-hidden="true">*</i></div><div class="nd-cups" role="radiogroup" aria-labelledby="nd-cup-l" aria-required="true" aria-describedby="nd-shape-err">${CUP_SHAPES.map(([k, l]) => `<button type="button" role="radio" aria-checked="false" data-s="${k}"><span class="cv"></span><span class="cl">${l}</span><i class="ok">${I.check}</i></button>`).join('')}</div><p class="nd-err" id="nd-shape-err"></p></div>
+        <div class="nd-group"><div class="nd-lab" id="nd-col-l">Colour <span class="opt-tag">Optional</span></div><div class="nd-cols" role="radiogroup" aria-labelledby="nd-col-l">${CUP_COLOURS.map(([c, l]) => `<button type="button" role="radio" data-c="${c}" style="--c:${c}" class="${LIGHT_SWATCH.includes(c) ? 'lt' : ''}"><i>${I.check}</i><span>${l}</span></button>`).join('')}</div></div>
+        <div class="nd-group"><div class="nd-lab" id="nd-w-l">Counts as water <span class="opt-tag">Optional</span></div><div class="nd-seg" role="radiogroup" aria-labelledby="nd-w-l">${HYD.map(([h, l, k]) => `<button type="button" role="radio" data-h="${h}"><b>${l}</b><small>${k}</small></button>`).join('')}</div><p class="nd-help">How much of each sip fills your panda. Plain water counts 100%.</p></div>
+      </div>
+      <div class="nd-foot"><p class="nd-need" id="nd-need" role="alert"></p><button class="btn nd-save" aria-describedby="nd-need">Add to my drinks</button></div>`,
+      { cls: 'nd-sheet', guard: async () => !dirty() || await iosAlert('Discard this drink?', 'What you’ve entered so far will be lost.', ['Keep editing', 'Discard']) === 1 });
+    const e = sh.el, input = $('#nd-name', e), scroller = $('.nd-scroll', e), need = $('#nd-need', e), tried = {};
+    const taken = n => allDrinks().some(d => d.name.toLowerCase() === n.toLowerCase());
+    const ERR = {
+      name: () => !f.name.trim() ? 'Give your drink a name' : taken(f.name.trim()) ? `You already have a drink called “${f.name.trim()}”` : '',
+      shape: () => f.shape ? '' : 'Choose a cup for your drink',
+    };
+    const show = (k, msg) => {
+      const g = $(`[data-f="${k}"]`, e);
+      g.classList.toggle('bad', !!msg);
+      const p = $('.nd-err', g); p.innerHTML = msg ? `${I.alert}<span></span>` : ''; if (msg) p.lastChild.textContent = msg;
+      (k === 'name' ? input : $('.nd-cups', e)).setAttribute('aria-invalid', msg ? 'true' : 'false');
+    };
+    // summary beside the button, so a problem below the fold is never missed
+    const summary = () => {
+      const bad = Object.keys(tried).filter(k => ERR[k]());
+      need.innerHTML = bad.length ? `${I.alert}<span>Still needed:</span> ${bad.map(k => `<button type="button" data-go="${k}">${FIELD[k]}</button>`).join('<span>and</span>')}` : '';
+      $$('[data-go]', need).forEach(b => b.onclick = () => focusField(b.dataset.go));
+      return bad;
+    };
+    const focusField = k => {
+      const g = $(`[data-f="${k}"]`, e);
+      g.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      g.animate([{ transform: 'none' }, { transform: 'translateX(-8px)' }, { transform: 'translateX(7px)' }, { transform: 'translateX(-4px)' }, { transform: 'none' }], { duration: 380, easing: 'ease-out' });
+      (k === 'name' ? input : $('.nd-cups button', e)).focus({ preventScroll: true });
+    };
+    const serving = () => presets()[defaultIdx()];
+    const paint = bounce => {
+      const name = f.name.trim(), d = { id: 'preview', name, color: f.color, tint: tintOf(f.color), hyd: f.hyd, shape: f.shape || 'glass' };
+      const card = $('.nd-card', e);
+      card.style.setProperty('--tint', tintOf(f.color));
+      $('.nd-cup', card).innerHTML = f.shape ? A.vessel(d, .8, { wave: true }) : `<i class="nd-empty">${I.cup}</i>`;
+      const t = $('.nd-title', card); t.textContent = name || 'Your drink'; t.classList.toggle('ph', !name);
+      $('.nd-sum', card).textContent = name && f.shape ? `${fmt(serving())} adds ${fmt(serving() * f.hyd)} to your goal` : !name && !f.shape ? 'Name your drink and pick a cup' : name ? 'Now pick a cup' : 'Now give it a name';
+      if (bounce) $('.nd-cup', card).animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 380, easing: E.out });
+      $('.count', e).textContent = `${f.name.length}/${NAME_MAX}`;
+      $$('.nd-quick button', e).forEach(b => { const q = QUICK[+b.dataset.q]; b.classList.toggle('on', q.name === name && q.shape === f.shape && q.color === f.color && q.hyd === f.hyd); });
+      $$('.nd-cups button', e).forEach(b => { $('.cv', b).innerHTML = A.vessel({ ...d, shape: b.dataset.s }, .8); const on = b.dataset.s === f.shape; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+      $$('.nd-cols button', e).forEach(b => { const on = b.dataset.c === f.color; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+      $$('.nd-seg button', e).forEach(b => { const on = +b.dataset.h === f.hyd; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+    };
+    const recheck = () => { Object.keys(tried).forEach(k => show(k, ERR[k]())); summary(); };
+    input.oninput = () => { f.name = input.value; recheck(); paint(); };
+    $$('.nd-quick button', e).forEach(b => b.onclick = () => { Object.assign(f, QUICK[+b.dataset.q]); input.value = f.name; recheck(); paint(true); });
+    $$('.nd-cups button', e).forEach(b => b.onclick = () => { f.shape = b.dataset.s; recheck(); paint(true); });
+    $$('.nd-cols button', e).forEach(b => b.onclick = () => { f.color = b.dataset.c; paint(true); });
+    $$('.nd-seg button', e).forEach(b => b.onclick = () => { f.hyd = +b.dataset.h; paint(); });
+    const submit = () => {
+      ['name', 'shape'].forEach(k => { tried[k] = 1; show(k, ERR[k]()); });
+      const bad = summary();
+      if (bad.length) { focusField(bad[0]); navigator.vibrate?.(30); return; }
+      const d = { id: 'my-' + Date.now(), name: f.name.trim(), color: f.color, tint: tintOf(f.color), hyd: f.hyd, shape: f.shape, custom: true };
+      S.drinks = [...myDrinks(), d]; save();
+      sh.close(); onSave(d);
+    };
+    $('.nd-save', e).onclick = submit;
+    // Enter: check the name, then move on to the cups, then add
+    input.onkeydown = ev => {
+      if (ev.key !== 'Enter') return;
+      ev.preventDefault();
+      tried.name = 1; show('name', ERR.name()); summary();
+      if (ERR.name()) return focusField('name');
+      if (!f.shape) { input.blur(); return focusField('shape'); }
+      submit();
+    };
+    paint();
+    $$('.nd-scroll > *', e).forEach((x, i) => rise(x, 100 + i * 40, 16, 420));
+  }
+
+  function toast(msg) {
+    const t = el('<div class="toast" role="status"></div>'); t.textContent = msg; overlays.append(t);
+    t.animate([{ opacity: 0, transform: 'translate(-50%, -12px)' }, { opacity: 1, transform: 'translate(-50%, 0)' }], { duration: 360, easing: E.out, fill: 'both' });
+    setTimeout(() => t.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }).finished.then(() => t.remove()), 3600);
+  }
+
   function setupSteps() { return [['Set your daily goal', true], ['Log your first drink', S.log.length > 0 || S.firstSip], ['Turn on reminders', S.reminders]]; }
   SCR.home = {
     build() {
@@ -845,7 +961,7 @@
         <div class="amount">0ml</div>
         <p class="sub">Hydration · 0% of your goal</p>
         <div class="stage-panda"></div>
-        <div class="drinks">${DRINKS.map(d => `<button class="drink" data-id="${d.id}" aria-label="Add ${d.name}"><div class="ico">${A.vessel(d, .9)}<i class="tag">${I.plus}</i></div><span>${d.name.toUpperCase()}</span></button>`).join('')}</div>
+        <div class="drinks">${allDrinks().map(drinkTile).join('')}<button class="drink add-drink" aria-label="Make a new drink"><div class="ico"><i class="plus-ring">${I.plus}</i></div><span>NEW DRINK</span></button></div>
         <button class="setup-pill"><span class="chip">2/3</span><span class="pt">Finish your setup</span><i class="peek"></i></button>
       </section>`);
       const f = pandaFill();
@@ -884,7 +1000,27 @@
       };
 
       // add drinks
-      $$('.drink', n).forEach(b => b.onclick = () => {
+      const row = $('.drinks', n), addTile = $('.add-drink', n);
+      const wire = b => {
+        let held = false, t = 0, x0 = 0;
+        if (b.classList.contains('mine')) {
+          // press and hold a drink you made to remove it
+          const cancel = () => clearTimeout(t);
+          b.addEventListener('pointerdown', ev => { held = false; x0 = ev.clientX; t = setTimeout(async () => {
+            held = true; const d = drink(b.dataset.id);
+            b.animate([{ transform: 'scale(1)' }, { transform: 'scale(.9)' }, { transform: 'scale(1)' }], { duration: 300, easing: E.out });
+            const i = await iosAlert(`Remove “${esc(d.name)}”?`, 'It leaves your drinks row. Anything you already logged today stays in your log.', ['Cancel', 'Remove']);
+            if (i !== 1) return;
+            d.gone = true; save();
+            b.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(.3)', opacity: 0 }], { duration: 260, easing: 'ease-in', fill: 'forwards' }).finished
+              .then(() => b.animate([{ flexBasis: '82px' }, { flexBasis: '0px', marginRight: '-4px' }], { duration: 220, easing: E.out, fill: 'forwards' }).finished).then(() => b.remove());
+          }, 550); });
+          b.addEventListener('pointermove', ev => { if (Math.abs(ev.clientX - x0) > 8) cancel(); });
+          ['pointerup', 'pointercancel', 'pointerleave'].forEach(k => b.addEventListener(k, cancel));
+          b.addEventListener('contextmenu', ev => ev.preventDefault());
+        }
+        b.onclick = () => {
+        if (held) { held = false; return; }
         const d = drink(b.dataset.id);
         openDrink(d, {
           target: () => localRect(f.node),
@@ -900,6 +1036,22 @@
             if (before < S.goal && total() >= S.goal) { await sc.wait(1500); celebrate(); }
           },
         });
+        };
+      };
+      $$('.drink[data-id]', n).forEach(wire);
+
+      // make your own drink: it joins the row with its own + button
+      addTile.onclick = () => newDrinkSheet(d => {
+        const b = el(drinkTile(d));
+        row.insertBefore(b, addTile); wire(b);
+        row.scrollTo({ left: row.scrollWidth, behavior: 'smooth' });
+        setTimeout(() => {
+          b.animate([{ transform: 'scale(0)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 620, easing: E.spring, fill: 'backwards' });
+          $('.tag', b).animate([{ transform: 'scale(0)' }, { transform: 'scale(1)' }], { duration: 520, delay: 260, easing: E.spring, fill: 'backwards' });
+          const r = localRect($('.ico', b));
+          burst(r.x + r.w / 2, r.y + r.h / 2, { n: 12, dist: 44, size: 6, color: d.color });
+          toast(`${d.name} is in your drinks. Tap it to log some, or press and hold to remove it.`);
+        }, 380);
       });
 
       // today's log
@@ -907,7 +1059,7 @@
         const rows = S.log.slice().reverse();
         const time = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
         const sh = sheet(`<h3>Today</h3>
-          <div class="log-list">${rows.length ? rows.map(r => `<div class="log-row" data-id="${r.id}">${A.vessel(drink(r.d), .9)}<b>${fmt(r.ml)} ${drink(r.d).name.toLowerCase()}</b><time>${time(r.t)}</time><button aria-label="Delete">${I.trash}</button></div>`).join('') : '<p class="empty">No drinks yet. Your panda is waiting.</p>'}</div>
+          <div class="log-list">${rows.length ? rows.map(r => `<div class="log-row" data-id="${r.id}">${A.vessel(drink(r.d), .9)}<b>${fmt(r.ml)} ${esc(drink(r.d).name.toLowerCase())}</b><time>${time(r.t)}</time><button aria-label="Delete">${I.trash}</button></div>`).join('') : '<p class="empty">No drinks yet. Your panda is waiting.</p>'}</div>
           <p class="note">Daily goal ${fmt(S.goal)} · hydration counts drinks by water content</p>
           <button class="text-btn" data-a="unit">Switch to ${S.unit === 'ml' ? 'ounces' : 'milliliters'}</button>
           <button class="text-btn" data-a="reset">Restart onboarding</button>`);
@@ -965,7 +1117,7 @@
   // ======================================================================
   //  boot
   // ======================================================================
-  function restart() { S = fresh(); save(); clearOverlays(); go('splash'); }
+  function restart() { const keep = S.drinks; S = fresh(); if (keep) S.drinks = keep; save(); clearOverlays(); go('splash'); }
   $('#restart').onclick = restart;
   $('#skiphome').onclick = () => { S.onboarded = true; save(); clearOverlays(); go('home'); };
   addEventListener('resize', fit);
